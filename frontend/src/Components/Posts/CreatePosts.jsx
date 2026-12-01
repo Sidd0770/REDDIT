@@ -7,8 +7,9 @@ import { useLocation } from 'react-router-dom';
 const CreatePosts = () => {
     //get th link to navigate once task in completed
     const location=useLocation();
-    const {Link}=location.state;
-    console.log(Link);
+    // location.state is undefined when /createpost is opened directly (refresh, typed URL),
+    // which used to crash the page.
+    const Link = location.state?.Link || '/';
     const navigate=useNavigate();
     const [type,setType]=useState('text');
     const [title,setTitle]=useState('');
@@ -30,10 +31,7 @@ const CreatePosts = () => {
         formData.append('rootID',null);
         formData.append('parentID',null);
         if(image!=null){
-            console.log("image is not null");
             formData.append('postImage', image);
-        }else{
-            console.log("image is null");
         }
 
         createPost(formData)
@@ -45,6 +43,7 @@ const CreatePosts = () => {
             setLink("");
             navigate(Link);
         })
+        .catch(()=>{}) // createPost already alerts the error
   
     }
 

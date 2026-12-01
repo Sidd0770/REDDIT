@@ -18,15 +18,18 @@ const PostPage = () => {
 
    useEffect(()=>{
         setLoading(true);
+        setError(false);
+        setMod(false);
         getPostById(id).then((data)=>{
           const response = data.data.data;
           setpostData(response)
 
-          ModControls(response.subreddit).then((res)=>{    
+          // Only logged-in users can be moderators; ignore 401 for guests
+          ModControls(response.subreddit).then((res)=>{
             if(res){
               setMod(true);
             }
-          })
+          }).catch(()=>{})
 
         })
         .then(()=>setLoading(false))
@@ -35,10 +38,9 @@ const PostPage = () => {
           setLoading(false) 
         })
         
+        //Increase the Post View Count
         increaseViewCount(id);
-
-        //Increase the Post View Count 
-   },[])
+   },[id]) // was [] — navigating from one post to another kept showing the first post
    
    if(loading){
     return (
@@ -97,4 +99,4 @@ const PostPage = () => {
   )
 }
 
-export default PostPage
+export default PostPage

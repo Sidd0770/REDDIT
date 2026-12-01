@@ -4,7 +4,7 @@ import { verifyToken } from '../middleware/auth.js';
 
 const router =Router();
 
-router.post('/createSubreddit',createSubreddit);
+router.post('/createSubreddit',verifyToken,createSubreddit);
 router.put('/joinSubreddit',verifyToken,joinSubreddit);
 router.get('/checkMember',verifyToken,checkMember);
 router.get('/ModControls',verifyToken,ModControls);

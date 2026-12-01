@@ -9,17 +9,13 @@ const SearchPage = () => {
 
   const {keyword}=useParams();
   useEffect(()=>{
-      searchComments(keyword).then((res)=>{
-          console.log(res);
-          setPosts(res);
-      })
+      searchComments(keyword).then((res)=>setPosts(res || []))
   },[keyword])
   
 
   //get all the posts with the keyword
    
 
-  console.log(keyword);
   return (
     <div className='flex flex-col gap-4 overflow-y-auto h-[calc(100vh-76px)] pb-8 pr-1'>
       {posts.map(post=>(

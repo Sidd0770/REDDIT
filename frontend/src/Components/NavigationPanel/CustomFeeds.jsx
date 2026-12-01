@@ -2,7 +2,6 @@ import React from 'react'
 import { UserFeed} from '../../services/operations/profileAPI.js';
 import { useState,useEffect } from 'react';
 import Post from '../Posts/Post.jsx';
-import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { ButtonStyle } from './ButtonStyle.jsx';
 
@@ -12,10 +11,8 @@ const CustomFeeds = () => {
 
   useEffect(() => {
     UserFeed(username)
-      .then((response)=>{
-        console.log("response from user feed",response);
-        setPosts(response);
-      })
+      .then((response)=>setPosts(response || []))
+      .catch(()=>setPosts([]))
   },[username]);
 
   return (

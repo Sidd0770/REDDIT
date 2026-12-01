@@ -67,7 +67,7 @@ const Explore = () => {
                                     r/{community.name}
                                 </h2>
                                 <p className='text-xs text-[#818384] mt-0.5'>
-                                    {community.members ? community.members.length : 0} Members
+                                    {community.memberCount ?? 0} Members
                                 </p>
                             </div>
                         </div>

@@ -1,4 +1,4 @@
-import React,{useState} from 'react'
+import React,{useState,useId} from 'react'
 import Button from '../Button.jsx'
 import { faImage,faGift,faA} from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -13,7 +13,9 @@ const CommentForm = (props) => {
     const parentID=props.parentID;
     const subreddit=props.subreddit;
     const onSubmit=props.onSubmit;
-    console.log(parentID,rootID,subreddit);
+    // Unique per form: several reply forms can be open at once, and a fixed id="imageUpload"
+    // made every <label> open the FIRST form's file picker.
+    const fileInputId=useId();
     
     const ResetValues=()=>{
         setText('');
@@ -22,8 +24,8 @@ const CommentForm = (props) => {
     }
 
     const handleSubmit=(e)=>{
-        console.log(e);
         e.preventDefault();
+        if(!Text.trim() && !image) return;
 
         const formData =new FormData();
 
@@ -31,11 +33,10 @@ const CommentForm = (props) => {
         formData.append('rootID',rootID);
         formData.append('parentID',parentID);
         formData.append('subreddit',subreddit);
-        
+        if(image) formData.append('postImage',image); // was selected but never sent
 
         createComment(formData)
-        .then(res=>{
-            console.log(res);
+        .then(()=>{
             ResetValues();
             onSubmit();
         })
@@ -60,13 +61,13 @@ const CommentForm = (props) => {
             <div className='flex items-center justify-between'>
                 {/* image upload */}
                 <label
-                    htmlFor="imageUpload" // Associate the label with the input using its ID
+                    htmlFor={fileInputId}
                     className="rounded-full hover:bg-[#1870F4] p-1 cursor-pointer" // Add padding and cursor styles
                     >
                     <FontAwesomeIcon size="sm" color="#FFFFFF" icon={faImage} />
                 </label>
                 <input
-                    id="imageUpload" // Add an ID to the input
+                    id={fileInputId}
                     type="file"
                     onChange={(e) => setImage(e.target.files[0])}
                     className="hidden" // Hide the actual file input
@@ -79,7 +80,8 @@ const CommentForm = (props) => {
                 <FontAwesomeIcon className='rounded-full p-1 hover:bg-[#1870F4]' size="sm" color="#FFFFFF" icon={faA} />
             </div>
             <div className='flex items-center justify-end'>
-                <button onClick={()=>ResetValues()} className='m-1'><Button color={'#223237'} name={'Cancel'}/></button>
+                {/* type="button": a bare <button> inside a <form> is type="submit", so "Cancel" used to POST the comment */}
+                <button type='button' onClick={()=>ResetValues()} className='m-1'><Button color={'#223237'} name={'Cancel'}/></button>
                 <button type='submit' className='m-1'><Button color={'#1870F4'} name={'Comment'}/></button>
                 
             </div>

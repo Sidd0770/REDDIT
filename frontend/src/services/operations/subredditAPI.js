@@ -12,17 +12,10 @@ subredditEndpoints;
 
 export const joinSubreddit =async(subreddit)=>{
    
-    try{
-        const response =axios.put(JOIN_SUBREDDIT,{
-            subreddit:subreddit           
-        },
-        {
-            withCredentials:true
-        });
-
-    }catch(error){
-        console.log("error in joining subreddit",error);
-    }
+    // Awaited now: previously the promise was dropped, so the UI showed "Joined" even
+    // when the request failed (e.g. logged out), and errors were never caught.
+    const response = await axios.put(JOIN_SUBREDDIT,{ subreddit }, { withCredentials:true });
+    return response.data;
 }
 
 export const checkMember =async(subreddit)=>{

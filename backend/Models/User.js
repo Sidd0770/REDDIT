@@ -13,7 +13,8 @@ const UserSchema = new mongoose.Schema({
     },
     password:{
         type:String,
-        required:true
+        // Google OAuth users have no local password
+        required:function(){ return !this.googleId; }
     },
     token:{
         type:String

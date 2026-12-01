@@ -5,7 +5,6 @@ import NavigationBar from './NavigationBar';
 
 const ProfilePage = () => {
     const {username}=useParams();
-    console.log(username);
 
   return (
     <div>

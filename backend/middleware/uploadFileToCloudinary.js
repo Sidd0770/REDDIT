@@ -18,7 +18,8 @@ export const uploadFileToCloudinary =async(req,res,next)=>{
             });
         }
 
-        req.cloudinaryUrl = cloudinaryResponse.url;
+        // secure_url is https; .url is plain http and triggers mixed-content blocking on https sites
+        req.cloudinaryUrl = cloudinaryResponse.secure_url || cloudinaryResponse.url;
         req.cloudinaryPublicId = cloudinaryResponse.public_id;
         next();
 

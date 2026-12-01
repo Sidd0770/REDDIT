@@ -1,163 +1,118 @@
 import Post from "../Models/Post.js";
 import Interactions from "../Models/Interactions.js";
 import Profile from "../Models/Profile.js";
-import Subreddit from "../Models/Subreddit.js";
 
-//get comments from the backend
-export const getComments=async(req,res)=>{
-    try{
-        const rootID =req.params.postId;
-        const parentID =req.query.parentID; ; 
-        
-        const commments=await Post.find({
-            rootID:rootID,
-            parentID:parentID           
-        });
+const toNullableId = (value) => (value === 'null' || !value ? null : value);
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// GET /comments/getComments/:postId[?parentID=...]
+// Without parentID it returns the WHOLE thread for the post in one query, so the client can
+// build the tree locally instead of firing one request per comment (N+1).
+export const getComments = async (req, res) => {
+    try {
+        const filter = { rootID: req.params.postId };
+        if (req.query.parentID) filter.parentID = req.query.parentID;
+
+        const comments = await Post.find(filter)
+            .select('-viewedBy')
+            .sort({ createdAt: 1 })
+            .lean();
 
         res.status(200).json({
-            success:true,
-            data:commments,
-            message:"comments fetched succesfully"
-        })
-    }catch(error){
+            success: true,
+            data: comments,
+            message: "comments fetched succesfully"
+        });
+    } catch (error) {
         res.status(500).json({
-            success:false,
-            error:error.message,
-        })
+            success: false,
+            error: error.message,
+        });
     }
-}
+};
 
-export const createPost =async(req,res)=>{
+export const createPost = async (req, res) => {
     try {
-        
-        const author = req.user ? req.user.username : null;
-        const {title,desc,votes,subreddit}=req.body;
-        console.log("this is the comment data ",req.body);
+        const author = req.user.username;
+        const { title, desc, votes, subreddit } = req.body;
+        const rootID = toNullableId(req.body.rootID);
+        const parentID = toNullableId(req.body.parentID);
 
-        const rootID = (req.body.rootID === 'null' || !req.body.rootID) ? null : req.body.rootID;
-        const parentID = (req.body.parentID === 'null' || !req.body.parentID) ? null : req.body.parentID;
-        console.log(rootID,parentID);
-        // console.log(req.body);
-        const imageUrl=req.cloudinaryUrl ? req.cloudinaryUrl : null;
-        console.log("Image URL",imageUrl);
-        const imagePublicid= req.cloudinaryPublicId ? req.cloudinaryPublicId : null;
-        
-        const newPost =await Post.create({
+        const newPost = await Post.create({
             author,
             title,
             subreddit,
-            image:imageUrl,
-            imagePublicid:imagePublicid,
+            image: req.cloudinaryUrl || null,
+            imagePublicid: req.cloudinaryPublicId || null,
             desc,
             votes,
             rootID,
             parentID,
-            
-        });
-        console.log("New Post Created",newPost);
-
-        //increases the interaction count for comments under the post
-        if(req.user && rootID !== null){
-            const rootPost = await Post.findById(rootID);
-            if(rootPost) {
-                await Interactions.create({
-                    userId:req.user.id,
-                    postId:rootID,
-                    type:"comment",
-                    topics:rootPost.topics
-                });
-            }
-        }
-        console.log("Interactions created for the post");
-
-        //update the profile of the user who created the post
-        if(rootID===null && parentID===null){
-            await Profile.findOneAndUpdate(
-            {username:author},
-            {
-                $push:{
-                    postsCreated:newPost._id,
-                    recentPosts:{
-                        $each:[newPost._id],
-                        $slice:-10
-                    }  
-                },
-                $inc:{PostKarma:1}              
-            },    
-
-            {new: true, upsert: true}
-            )
-
-        }
-        console.log("Profile updated with the post");
-
-        //Update the profile of the User but it is comments
-        await Profile.findOneAndUpdate(
-            {username:author},
-            {
-                $push:{
-                    commentsCreated:newPost._id,
-                    recentPosts:{
-                        $each:[newPost._id],
-                        $slice:-10
-                    }  
-                },
-                $inc:{PostKarma:1}              
-            },    
-
-            {new: true, upsert: true}
-        )
-        console.log("Profile updated with the post");
-
-        //Update the subreddit with the post
-        await Subreddit.findOneAndUpdate(
-            {name:subreddit},
-            {
-                $push:{
-                    Posts:newPost._id
-                }
-            },
-            {new:true,upsert:true}
-        )
-        console.log("Subreddit updated with the post");
-
-        res.status(200).json({
-            success:true,
-            data:newPost,
-            message:"Post created successfully"
         });
 
-        console.log("Comment created Successfully");
-    } 
-    catch (error) {
-        // console.error("Error in createPost:", error);
-        res.status(500).json({
-            success:false,
-            error:error.message,
-            message:"Error while creating post"
-        })
-    }
-}
+        const updates = [
+            // A comment goes into commentsCreated only. (Previously top-level items were
+            // pushed into both lists and karma was incremented twice.)
+            Profile.updateOne(
+                { username: author },
+                {
+                    $push: {
+                        commentsCreated: newPost._id,
+                        recentPosts: { $each: [newPost._id], $slice: -10 }
+                    },
+                    $inc: { PostKarma: 1 }
+                },
+                { upsert: true }
+            ),
+            // NOTE: no longer upserts the Subreddit — that created half-empty subreddit
+            // documents (no description/creator) whenever a comment named an unknown one,
+            // and comments were being appended to Subreddit.Posts.
+        ];
+        if (rootID !== null) {
+            updates.push(
+                Post.findById(rootID, { topics: 1 }).lean().then(rootPost => rootPost &&
+                    Interactions.create({ userId: req.user.id, postId: rootID, type: "comment", topics: rootPost.topics }))
+            );
+        }
+        await Promise.all(updates);
 
-export const searchComments=async(req,res)=>{
-    try{
-        const text=req.query.search;
-        console.log(text);
-        const comments=await Post.find({
-            $or:[
-                {title: { $regex: '.*' + text + '.*', $options: 'i' } },
-                {desc:{ $regex:'.*'+text+'.*', $options:'i' }},
-            ]     
-        })
         res.status(200).json({
-            success:true,
-            data:comments,
-            message:"comments fetched succesfully"
-        })
-    }catch(error){
+            success: true,
+            data: newPost,
+            message: "Post created successfully"
+        });
+    } catch (error) {
+        console.error("Error in createComment:", error);
         res.status(500).json({
-            success:false,
-            error:error.message,
-        })
+            success: false,
+            error: error.message,
+            message: "Error while creating post"
+        });
     }
-}
+};
+
+export const searchComments = async (req, res) => {
+    try {
+        const text = String(req.query.search || '').trim();
+        if (!text) {
+            return res.status(200).json({ success: true, data: [], message: "comments fetched succesfully" });
+        }
+        // Escape user input: raw input in $regex allowed regex injection / catastrophic
+        // backtracking (ReDoS). Also the '.*' wrappers were redundant for an unanchored regex.
+        const pattern = { $regex: escapeRegex(text), $options: 'i' };
+        const comments = await Post.find({ $or: [{ title: pattern }, { desc: pattern }] })
+            .select('-viewedBy')
+            .limit(50)
+            .lean();
+        res.status(200).json({
+            success: true,
+            data: comments,
+            message: "comments fetched succesfully"
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message,
+        });
+    }
+};

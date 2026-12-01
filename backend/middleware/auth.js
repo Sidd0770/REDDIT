@@ -1,32 +1,41 @@
 import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
-import User from '../Models/User.js';
-dotenv.config();
 
-export const verifyToken=async(req,res,next)=>{
-    
-    try {
-        //Extracting the jwt from request cookies,body,header
-        const token=req.cookies.token || req.body.token ||req.headers["authorization"];
+// Accepts the token from the httpOnly cookie (normal browser flow), the body, or an
+// Authorization header (with or without the "Bearer " prefix).
+const extractToken = (req) => {
+    const header = req.headers['authorization'];
+    const fromHeader = header && header.startsWith('Bearer ') ? header.slice(7) : header;
+    return req.cookies?.token || req.body?.token || fromHeader || null;
+};
 
-        //jwt is missing 
-        if(!token){
-            return res.status(401).json({
-                success:false,
-                message:"Login First"
-            });
-        }
-        // console.log(token);
-        
-        //verify the jwt token using the secret key 
-        const decode = await jwt.verify(token,process.env.JWT_SECRET);
-        req.user=decode;
-        next();
-
-    } catch (error) {
-        res.status(401).json({
-            success:false,
-            message:"Something went wrong while validating the token"
+export const verifyToken = (req, res, next) => {
+    const token = extractToken(req);
+    if (!token) {
+        return res.status(401).json({
+            success: false,
+            message: "Login First"
         });
     }
-}
+    try {
+        // jwt.verify is synchronous when no callback is given
+        req.user = jwt.verify(token, process.env.JWT_SECRET);
+        next();
+    } catch (error) {
+        res.status(401).json({
+            success: false,
+            message: "Something went wrong while validating the token"
+        });
+    }
+};
+
+export const verifyTokenOptional = (req, res, next) => {
+    const token = extractToken(req);
+    if (token) {
+        try {
+            req.user = jwt.verify(token, process.env.JWT_SECRET);
+        } catch {
+            // Invalid/expired token: proceed as unauthenticated
+        }
+    }
+    next();
+};

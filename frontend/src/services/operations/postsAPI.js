@@ -15,38 +15,34 @@ INCREASE_VIEW_COUNT,
   
 }=postsEndpoints;
 
+// The subreddit filter now runs in MongoDB (indexed) instead of downloading every post
+// in the database and filtering it in the browser.
 export const getAllposts = async (subreddit) => {
     try {
-        const sub =subreddit;
-        const data =await axios.get(GET_ALL_POSTS,{withCredentials:true});
-        const dd=data.data;
-        //if the subreddit is not null then filter the posts by subreddt 
-        
-        if(sub){
-            
-            const filteredPosts=dd.data.filter((post)=>(
-                post.subreddit===sub
-            ))
-            return filteredPosts;
-        }
-        
-        return dd.data;
-
+        const response = await axios.get(GET_ALL_POSTS, {
+            params: subreddit ? { subreddit } : undefined,
+            withCredentials: true,
+        });
+        return response.data.data;
     } catch (error) {
         console.error('getting Post Failed', error)
+        return [];
     }
 }
 
 export const createPost=async(data)=>{
     try{
-        console.log(data);
         const response=await axios.post(CREATE_POST,data,
             {withCredentials:true});
-        
-        
- 
+        return response.data;
+
     }catch(error){
         console.log("Post Creation Failed ",error);
+        if (error.response && error.response.data && error.response.data.message) {
+            alert(error.response.data.message);
+        } else {
+            alert("Failed to create post. Please try again.");
+        }
         throw error;
     }
 }
@@ -89,16 +85,13 @@ export const downvotePost =async (postId)=>{
     }
 }
 
+// Fire-and-forget analytics: never throws (it used to, and callers didn't catch it,
+// producing an unhandled promise rejection on every post view).
 export const increaseViewCount=async(id)=>{
     try{
-        const response =await axios.put(INCREASE_VIEW_COUNT+id,
-            {},
-            {withCredentials:true});
-        
-
+        await axios.put(INCREASE_VIEW_COUNT+id, {}, {withCredentials:true});
     }catch(error){
         console.log("Error in increasing post view count",error);
-        throw error;
     }
 }
 

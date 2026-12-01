@@ -9,33 +9,21 @@ cloudinary.config({
         api_secret:process.env.CLOUDINARY_CLOUD_API_SECRET
 });
 
+// Remove the local temp file without blocking the event loop.
+const removeLocalFile = (file) => fs.promises.unlink(file).catch(() => {});
+
 export const uploadOnCloudinary =async(file)=>{
-    try{
-        if(!file){
-            console.log("No local file path provided for Cloudinary upload");
-            return null;
-        }
-        const response=await cloudinary.uploader.upload(
-            file,{
-                resource_type:'auto',
-            })
-        console.log("file is uploaded on cloudinary",response.url);
-
-        if(fs.existsSync(file)){
-            fs.unlinkSync(file);
-            console.log("file is removed from local storage");
-        }
-        return response;
-
-    }catch(error){
-        //remove the file from local storage
-        console.error("Cloudinary upload failed with error:", error); 
-        if(fs.existsSync(file)){
-            fs.unlinkSync(file);
-            console.log("file is removed from local storage 2222" );
-        }
+    if(!file){
+        console.log("No local file path provided for Cloudinary upload");
         return null;
-
+    }
+    try{
+        return await cloudinary.uploader.upload(file,{ resource_type:'auto' });
+    }catch(error){
+        console.error("Cloudinary upload failed with error:", error);
+        return null;
+    }finally{
+        // Always clean up the temp file, success or failure
+        await removeLocalFile(file);
     }
 }
-

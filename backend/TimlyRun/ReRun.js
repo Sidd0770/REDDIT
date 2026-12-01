@@ -32,7 +32,9 @@ export const rebuildProfiles=async()=>{
   // 2️⃣ Frequent visits (last 7 days)
   const since = new Date(Date.now() - DAYS*24*60*60*1000);
   await Interaction.aggregate([
-    { $match:{ type:'view', ts:{ $gte:since } } },
+    // Interactions have `createdAt` (from timestamps:true); the old `ts` field never
+    // existed, so this stage matched nothing and "frequent" was always empty.
+    { $match:{ type:'view', createdAt:{ $gte:since } } },
     { $unwind:'$topics' },
     { $group:{
         _id:{ user:'$userId', topic:'$topics' },
@@ -123,18 +125,29 @@ export const rebuildProfiles=async()=>{
         as: 'neighbours'
       }
     },
-    { $unwind: '$neighbours' },
-
-    /* 3.3  build suggestions */
+    /* 3.3  build suggestions from ALL neighbours.
+       Previously the pipeline $unwind-ed neighbours and $merge-d one document per
+       neighbour, so each write overwrote the previous one and only the last
+       neighbour's topics survived (with N-1 wasted writes per user). */
     {
       $project: {
-        allKnown: 1,
-        neighbourTopics: '$neighbours.theirKeys'
-      }
-    },
-    {
-      $project: {
-        suggestions: { $setDifference: ['$neighbourTopics', '$allKnown'] }
+        suggestions: {
+          $slice: [
+            {
+              $setDifference: [
+                {
+                  $reduce: {
+                    input: '$neighbours.theirKeys',
+                    initialValue: [],
+                    in: { $setUnion: ['$$value', '$$this'] }
+                  }
+                },
+                '$allKnown'
+              ]
+            },
+            20
+          ]
+        }
       }
     },
     {

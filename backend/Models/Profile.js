@@ -45,7 +45,7 @@ const profileSchema=new mongoose.Schema({
     },
     CommentKarma:{
         type:Number,
-        deafult:0
+        default:0
     },
     follower:{
         type:[mongoose.Schema.Types.ObjectId],
@@ -55,6 +55,10 @@ const profileSchema=new mongoose.Schema({
     
 
 })
+
+// Profiles are looked up by username on almost every request, and by userID on join/check.
+profileSchema.index({ username:1 });
+profileSchema.index({ userID:1 });
 
 const Profile = mongoose.model('Profile',profileSchema);
 

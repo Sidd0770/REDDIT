@@ -1,5 +1,4 @@
 import React from 'react'
-import { useSelector } from 'react-redux'
 import { useEffect,useState } from 'react';
 import {getSubreddit} from '../../services/operations/profileAPI.js';
 import { ButtonStyle } from './ButtonStyle.jsx';

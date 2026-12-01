@@ -13,6 +13,9 @@ const subredditSchema= new mongoose.Schema({
     image:{
         type:String,
     },
+    icon:{ // createSubreddit sends "icon" and Explore renders community.icon
+        type:String,
+    },
     members:{
         type:[mongoose.Schema.Types.ObjectId],
         ref:'User',

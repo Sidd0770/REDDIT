@@ -1,18 +1,17 @@
 import React from 'react'
-import logo from   '../assets/redditimage.jpg'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMagnifyingGlass,faComment,faPlus,faBell,faUser, faRightToBracket } from '@fortawesome/free-solid-svg-icons';
 // import avatar from '../assets/avatr.jpg'
-import { useState,useEffect,useRef } from 'react';
+import { useState,useRef } from 'react';
+import { useOutsideAlerter } from './hooks/ClickOutside';
 import { useSelector,useDispatch} from 'react-redux';
 import {setUser,setLogin} from '../services/Slices/loginSlice';
+import { LogoutBackend } from '../services/operations/authAPI';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 
 const Header = ({setlogin}) => {
   const [search,setSearch]=useState('');
-  const [loading,setLoading]=useState(false);
-  // const handleOutsideClick=useOutsideAlerter();
   const dispatch=useDispatch();
   const isLogin=useSelector(state=>state.isLogin);
   const person=useSelector(state=>state.user);
@@ -25,32 +24,16 @@ const Header = ({setlogin}) => {
   }
   
   const[userDropDownVisible, setUserDropDownVisible] = useState(false);
-  // handleOutsideClick(ref,setUserDropDownVisible);
-  function useOutsideAlerter(ref) {
-    useEffect(() => {
-      /**
-       * Alert if clicked on outside of element
-       */
-      function handleClickOutside(event) {
-        if (ref.current && !ref.current.contains(event.target)) {
-          setUserDropDownVisible(false);
-        }
-      }
-      // Bind the event listener
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => {
-        // Unbind the event listener on clean up
-        document.removeEventListener("mousedown", handleClickOutside);
-      };
-    }, [ref]);
-  }
 
   const loginpage = () => {
     setlogin(true);
   }
 
+  // One ref on a wrapper around BOTH the avatar button and the menu. (The same ref used
+  // to be attached to both elements, so it pointed at whichever rendered last and clicking
+  // the avatar while the menu was open closed it on mousedown and reopened it on click.)
   const userDropDownRef = useRef(null);
-  useOutsideAlerter(userDropDownRef);
+  useOutsideAlerter(userDropDownRef, setUserDropDownVisible);
 
   const toggleUserDropDown = () => { 
     setUserDropDownVisible((prev)=>!prev);
@@ -66,27 +49,25 @@ const Header = ({setlogin}) => {
   }
 
   //this removes the user data from the REdux toolkit
-  const logout=()=>{  
-      console.log("Logging out");
+  const logout=async()=>{  
+      await LogoutBackend();
+      setUserDropDownVisible(false);
       dispatch(setLogin(false));
       dispatch(setUser(''));
   }
   
   //navigate to the user page
   const UserPage=()=>{
-    console.log("Navigating to user page");
-    console.log(person);
     if(person){
+      setUserDropDownVisible(false);
       navigate(`/profile/${person}`,{state:{person:person}});
-    }else{
-      console.log("No user found");
     }
   }
 
   return (
     <div className='sticky top-0 z-50 flex justify-between items-center w-full px-5 py-2 bg-[#1a1a1b] border-b border-[#343536]'>
         <Link to="/" className='flex items-center gap-2'>
-            <span className='text-xl font-bold text-[#ff4500] tracking-wide'>Content Recommendation</span>
+            <span className='text-xl font-bold text-[#ff4500] tracking-wide'>MediaRecomm</span>
         </Link>
 
         <form onSubmit={SearchFunction} className='flex-1 max-w-[560px] mx-6'>
@@ -121,15 +102,16 @@ const Header = ({setlogin}) => {
                     <FontAwesomeIcon icon={faBell} className='text-lg' />
                   </button>
 
+                  <div ref={userDropDownRef}>
                   {/* username */}
-                  <button onClick={toggleUserDropDown} ref={userDropDownRef} className='w-8 h-8 rounded-full bg-[#272729] flex items-center justify-center text-[#d7dadc] hover:bg-[#343536] transition-colors duration-200 ml-1'>
+                  <button onClick={toggleUserDropDown} className='w-8 h-8 rounded-full bg-[#272729] flex items-center justify-center text-[#d7dadc] hover:bg-[#343536] transition-colors duration-200 ml-1'>
                     <FontAwesomeIcon icon={faUser} className='text-sm' />
                   </button>
                   
                   {/* user dropdown */}
                   {
                   userDropDownVisible &&
-                  <div ref={userDropDownRef} className='flex flex-col p-2 absolute right-4 bg-[#1a1a1b] border border-[#343536] top-[52px] rounded-xl w-48 shadow-xl shadow-black/40'>
+                  <div className='flex flex-col p-2 absolute right-4 bg-[#1a1a1b] border border-[#343536] top-[52px] rounded-xl w-48 shadow-xl shadow-black/40'>
                     {
                       <div>
                         <button className='flex items-center w-full px-3 py-2 text-[#d7dadc] rounded-lg hover:bg-[#272729] transition-colors duration-200 text-sm font-medium'
@@ -149,7 +131,8 @@ const Header = ({setlogin}) => {
                     }
                   </div>
                   }
-                  
+                  </div>
+
 
                 </>
               ):

@@ -9,10 +9,11 @@ const PostListing = (props) => {
   const subreddit=props.subreddit;
   
   useEffect(() => {
+    let cancelled = false; // ignore a stale response if the subreddit changes mid-request
     getAllposts(subreddit).then((response)=>{
-      console.log(response);
-      setPosts(response);
+      if (!cancelled) setPosts(response || []);
     })
+    return () => { cancelled = true; };
   }, [subreddit]);
 
   // console.log("posts",posts);

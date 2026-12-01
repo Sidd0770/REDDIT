@@ -4,7 +4,6 @@ const axiosInstance=axios.create({
 });
 
 const apiConnector=((method,url,bodyData,headers,params)=>{
-    console.log("api connector");
     return axiosInstance({
         method:`${method}`,
         url:`${url}`,

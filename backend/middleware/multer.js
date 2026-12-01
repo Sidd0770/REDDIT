@@ -6,11 +6,14 @@ import { dirname } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// public/ is not in git, so create the temp dir once at startup (a fresh clone would
+// otherwise fail every upload with ENOENT).
+const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'temp');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
 const storage =multer.diskStorage({
     destination:(req,file,cb)=>{
-        const correctUploadDir = path.join(__dirname, '..', 'public', 'temp');
-        console.log("Multer attempting to save to:", correctUploadDir); // Debugging: log the path
-        cb(null, correctUploadDir);
+        cb(null, UPLOAD_DIR);
     },
     filename:(req,file,cb)=>{
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);

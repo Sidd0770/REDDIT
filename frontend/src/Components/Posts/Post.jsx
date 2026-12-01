@@ -28,7 +28,6 @@ const Post = (props) => {
       
   const handleCommentSubmit=useCallback(()=>{
       setNewCommentAdded(prev=>prev+1);
-      console.log(newCommentAdded);        
   },[]);
   
   const DELETE =()=>{  
@@ -63,7 +62,10 @@ const Post = (props) => {
     downvotePost(ID);
   };
 
-  const Upperbody=()=>{
+  // These are plain render helpers called as functions — NOT components. Declared as
+  // components inside Post (<Upperbody/>), React saw a new component type on every render
+  // and unmounted/remounted their whole DOM (incl. the <img>) on each vote click.
+  const renderUpperbody=()=>{
     return(
       <div>
         {
@@ -109,7 +111,7 @@ const Post = (props) => {
     
   }
 
-  const Lowerbody=()=>{
+  const renderLowerbody=()=>{
     return (
       <div className='flex items-center gap-1 mt-2 -ml-1'>
           <button onClick={handleUpvote}
@@ -136,7 +138,7 @@ const Post = (props) => {
     )
   }
 
-  const PostStructure=()=>{
+  const renderPostStructure=()=>{
     const isDeleted = desc === '[DELETED]';
     return(
      <div className='mt-2'>
@@ -152,7 +154,7 @@ const Post = (props) => {
           {
             props.image &&
               <div className="my-3 rounded-xl overflow-hidden">
-                  <img src={props.image} className="w-full h-auto rounded-xl" />
+                  <img src={props.image} loading="lazy" alt={props.title || ''} className="w-full h-auto rounded-xl" />
               </div>
           }
           
@@ -166,9 +168,9 @@ const Post = (props) => {
           props.open ?
           (
               <div className='bg-[#1a1a1b] border border-[#343536] rounded-xl p-4 hover:border-[#d7dadc33] transition-all duration-200'>
-                <Upperbody/>
-                <PostStructure/>
-                <Lowerbody/>
+                {renderUpperbody()}
+                {renderPostStructure()}
+                {renderLowerbody()}
                 <div className='mt-4 pt-4 border-t border-[#343536]'>
                   <CommentForm rootID={ID} parentID={ID} subreddit={props.subreddit} onSubmit={handleCommentSubmit}/>
                   <CommentListing rootID={ID} parentID={ID} subreddit={props.subreddit} newCommentAdded={newCommentAdded}/>
@@ -176,11 +178,11 @@ const Post = (props) => {
               </div>  
           ):(
               <div className='bg-[#1a1a1b] border border-[#343536] rounded-xl p-4 hover:border-[#d7dadc33] transition-all duration-200 cursor-pointer'>
-                  <Upperbody/>
+                  {renderUpperbody()}
                   <Link to={{pathname:`/posts/${props._id}`,state:{postID:props._id}}} className='block'>
-                      <PostStructure/>
+                      {renderPostStructure()}
                   </Link>
-                  <Lowerbody/>
+                  {renderLowerbody()}
               </div>  
               
           )

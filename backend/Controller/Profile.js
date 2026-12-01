@@ -2,6 +2,8 @@ import Profile from "../Models/Profile.js";
 import Post from "../Models/Post.js";
 import Interest from "../Models/Interest.js";
 
+const FEED_LIMIT = 50;
+
 export const getProfile=async (req,res)=>{
     try {
         const { username } = req.params;
@@ -139,35 +141,50 @@ export const UserFeed=async(req,res)=>{
         const profile = await Profile.findOne(
             {username:username},
             {subJoined:1, userID:1}
-        );
+        ).lean();
 
-        //now get all the post of these subreddits according to the timestamp
-        const subscribedPosts = await Post.find({
-            subreddit:{
-                $in:profile.subJoined
-            },
-        }).sort({createdAt:-1}).lean();
+        if (!profile) {
+            return res.status(404).json({ success:false, message:"Profile not found." });
+        }
+
+        // Subscribed posts and the interest profile are independent — fetch them in parallel.
+        // Only top-level posts (comments carry a subreddit too and were leaking into the feed),
+        // capped so the feed doesn't grow without bound.
+        const [subscribedPosts, it] = await Promise.all([
+            Post.find({ subreddit:{ $in:profile.subJoined || [] }, parentID:null })
+                .select('-viewedBy')
+                .sort({createdAt:-1})
+                .limit(FEED_LIMIT)
+                .lean(),
+            profile.userID ? Interest.findById(profile.userID).lean() : null,
+        ]);
 
         // fetch personalized recommendations
         let recommendedPosts = [];
-        if (profile && profile.userID) {
-            const it = await Interest.findById(profile.userID).lean();
-            if (it) {
-                const topLikes = Object.entries(it.likes || {}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([topic])=>topic);
-                const topFreq  = Object.entries(it.frequent || {}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([topic])=>topic);
-                const explore  = (it.suggestions || []).slice(0,3);
+        if (it) {
+            const topN = (obj) => Object.entries(obj || {}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([topic])=>topic);
+            const topLikes = topN(it.likes);
+            const topFreq  = topN(it.frequent);
+            const explore  = (it.suggestions || []).slice(0,3);
+            const allTopics = [ ...topLikes, ...topFreq, ...explore ];
 
+            if (allTopics.length) {
+                // Score = weighted count of matching topics. The previous version used
+                // `$in: ['$topics', topLikes]`, which asks "is the whole topics ARRAY an
+                // element of topLikes?" — always false, so every post scored 0.
+                const matches = (list) => ({ $size:{ $setIntersection:[ { $ifNull:['$topics', []] }, list ] } });
                 recommendedPosts = await Post.aggregate([
-                    { $match:{ topics:{ $in:[ ...topLikes, ...topFreq, ...explore ] } } },
-                    { $addFields:{ 
-                        score:{
-                            $cond:[ { $in:[ '$topics', topLikes ] }, 3,
-                            { $cond:[ { $in:[ '$topics', topFreq ] }, 2,
-                                { $cond:[ { $in:[ '$topics', explore ] }, 1, 0 ] } ]
-                            }]
-                    }}},
+                    { $match:{ parentID:null, topics:{ $in:allTopics } } },
+                    { $addFields:{
+                        score:{ $add:[
+                            { $multiply:[3, matches(topLikes)] },
+                            { $multiply:[2, matches(topFreq)] },
+                            matches(explore),
+                        ]}
+                    }},
                     { $sort:{ score:-1, createdAt:-1 } },
-                    { $limit:15 }
+                    { $limit:15 },
+                    { $project:{ viewedBy:0 } },
                 ]);
             }
         }

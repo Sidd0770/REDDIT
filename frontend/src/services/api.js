@@ -1,13 +1,14 @@
-const BASE_URL="http://localhost:3000/api/v1";
+// Configure per environment via frontend/.env → VITE_API_BASE_URL=http://localhost:3000/api/v1
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api/v1";
 
 export const ENDPOINTS = {
     REGISTER_API:BASE_URL + "/auth/register",
     LOGIN_API:BASE_URL + "/auth/login",
     INIT_LOGIN_API:BASE_URL+"/auth/protected",
     VERIFY_OTP_API:BASE_URL+"/auth/verifyOTP",
-    GOOGLE_LOGIN_API:BASE_URL + "/auth/googleLogin",
-    GOOGLE_AUTH_API:BASE_URL + "/auth/googleAuth",
-    
+    // Full-page navigation target that starts the Google OAuth flow on the backend
+    GOOGLE_AUTH_URL:BASE_URL + "/auth/google",
+    LOGOUT_API:BASE_URL + "/auth/logout"
 }
 
 export const postsEndpoints = {

@@ -4,7 +4,6 @@ import { useDispatch } from 'react-redux';
 import { verifyOTP } from '../services/operations/authAPI'; // You'll create this in authAPI
 import { setLogin } from '../services/Slices/loginSlice';
 import { useNavigate } from 'react-router-dom'; // If you use react-router-dom for navigation
-import { useSelector } from 'react-redux';
 import { setUserId, setUser, setEmail } from '../services/Slices/loginSlice'; // Assuming you have these actions in your userSlice
 
 const OTPVerification = (props) => {

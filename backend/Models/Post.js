@@ -7,7 +7,6 @@ const PostSchema=new mongoose.Schema({
     },
     subreddit:{
         type:String,
-        unique:true,
         required:true,    
     },
     title:{
@@ -56,6 +55,16 @@ const PostSchema=new mongoose.Schema({
     } 
   
 },{timestamps:true});
+
+// Indexes matching the hot query patterns:
+// - subreddit feed / UserFeed: { subreddit, parentID:null } sorted by createdAt
+PostSchema.index({ subreddit:1, parentID:1, createdAt:-1 });
+// - comment threads: { rootID } (optionally + parentID)
+PostSchema.index({ rootID:1, parentID:1 });
+// - recommendations: { topics: { $in: [...] } }
+PostSchema.index({ topics:1 });
+// - homepage / trending: top-level posts only
+PostSchema.index({ parentID:1, createdAt:-1 });
 
 const Post =mongoose.model('Post',PostSchema);
 export default Post;

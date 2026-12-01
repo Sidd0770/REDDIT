@@ -1,92 +1,79 @@
-import {ENDPOINTS } from '../api.js';
-// import apiConnector from "../apiConnector.js";
+import { ENDPOINTS } from '../api.js';
 import axios from "axios";
-
 
 const {
     REGISTER_API,
     LOGIN_API,
     INIT_LOGIN_API,
-    VERIFY_OTP_API
-}=  ENDPOINTS;
+    VERIFY_OTP_API,
+    LOGOUT_API,
+    GOOGLE_AUTH_URL,
+} = ENDPOINTS;
 
-export const register=async(email,username,password)=>{
-    console.log(REGISTER_API);
-    // return ()=>{
-        
-    //     try{
-    //         console.log("hello");
-    //         const response= apiConnector("POST",REGISTER_API,{email,username,password});
-              
-    //         console.log("response from register api",response);
+const messageOf = (error, fallback) => error?.response?.data?.message || fallback;
 
-    //         if (!response.data.success) {
-    //             throw new Error(response.data.message)
-    //         }
-
-    //     }catch(error){
-    //         console.error('hello-2');
-    //         console.log("error in register api",error);
-    //     }
-    // }
-
+export const register = async (email, username, password) => {
     try {
-        const data={email,username,password};
-        console.log(data)
-        const response = await axios.post(REGISTER_API, data, {
+        const response = await axios.post(REGISTER_API, { email, username, password }, {
             withCredentials: true,
         });
-        console.log("the data required")
-        console.log(response.data);
         return response.data;
-        
     } catch (error) {
-        console.error('Registration failed:', error);
-        if (error.response) {
-            console.log(error.response.data);
-        }
+        // Return the server's {success:false, message} so the form can show it
+        // (previously this returned undefined and the caller crashed on `response.success`).
+        return error.response?.data || { success: false, message: 'Registration failed. Please try again.' };
     }
-}
+};
 
-export const verifyOTP=async(userId,otp)=>{
+export const verifyOTP = async (userId, otp) => {
     try {
-        const data ={userId,otp};
-        const response =await axios.post(VERIFY_OTP_API,data,{
-            withCredentials:true,
+        const response = await axios.post(VERIFY_OTP_API, { userId, otp }, {
+            withCredentials: true,
         });
         return response.data;
-
     } catch (error) {
-        console.error("error in verify otp api",error); 
-        throw new Error("OTP verification failed");
+        throw new Error(messageOf(error, "OTP verification failed"));
     }
-}
+};
 
-
-export const Login =async(username,password)=>{
-    try{
-        const data={username,password};
-        
-        const response=await axios.post(LOGIN_API,data,{
-            withCredentials:true,
-        });
-        console.log("response from login api",response.data);
-        return response.data.user;
-
-    }catch(error){
-        console.error("error in login api",error);
-    }
-}
-
-export const GetDataFromCookie=async()=>{
-    try{
-        const response =await axios.get(INIT_LOGIN_API,{
-            withCredentials:true,
+// Resolves with the user on success; throws an Error with the server's message otherwise.
+export const Login = async (username, password) => {
+    try {
+        const response = await axios.post(LOGIN_API, { username, password }, {
+            withCredentials: true,
         });
         return response.data.user;
-
-
-    }catch(error){
-        console.log("error in getting data from cookie",error);
+    } catch (error) {
+        throw new Error(messageOf(error, "Login failed"));
     }
-}
+};
+
+// Returns the decoded JWT ({id, username}) or null when not logged in.
+// A 401 here is the normal "not logged in" case, so it isn't logged as an error.
+export const GetDataFromCookie = async () => {
+    try {
+        const response = await axios.get(INIT_LOGIN_API, {
+            withCredentials: true,
+        });
+        return response.data.user;
+    } catch {
+        return null;
+    }
+};
+
+export const LogoutBackend = async () => {
+    try {
+        const response = await axios.post(LOGOUT_API, {}, {
+            withCredentials: true,
+        });
+        return response.data;
+    } catch (error) {
+        console.error("error in logout api", error);
+    }
+};
+
+// OAuth is a full-page redirect: backend → Google → backend callback → back to this app
+// with the session cookie set. App.jsx then picks the user up via GetDataFromCookie().
+export const loginWithGoogle = () => {
+    window.location.assign(GOOGLE_AUTH_URL);
+};

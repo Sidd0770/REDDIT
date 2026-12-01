@@ -9,7 +9,8 @@ A full-stack Reddit clone featuring a dynamic **Mixed Feed Recommendation Engine
 - **Trending & Popular Feeds**: Dynamic trending scores calculated using a time-decay and logarithmic view-count formula.
 - **Subreddits & Explore Tab**: Users can create, join, and discover communities via the Explore tab.
 - **Rich Media Posts**: Support for text and image posts (powered by Cloudinary).
-- **Full Authentication**: Secure user registration and login using JWT.
+- **Full Authentication**: Secure user registration (email OTP) and login using JWT in an httpOnly cookie.
+- **Sign in with Google (OAuth 2.0 / OpenID Connect)**: Server-side authorization-code flow; links to existing accounts by verified email.
 
 ---
 
@@ -57,16 +58,40 @@ npm install
 Create a `.env` file in the `backend` directory with the following variables:
 ```env
 PORT=5000
-MONGO_URI=your_mongodb_connection_string
+DATABASE_URL=mongodb://localhost:27017/reddit
 JWT_SECRET=your_secret_key
+CLIENT_URL=http://localhost:5173
+
 CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
+CLOUDINARY_CLOUD_API_KEY=your_api_key
+CLOUDINARY_CLOUD_API_SECRET=your_api_secret
+
+# Gmail account + App Password used to send signup OTPs
+EMAIL_USER=you@gmail.com
+EMAIL_PASS=your_app_password
+
 CLS_SVC_URL=http://localhost:8000
+# CLS_TIMEOUT_MS=30000              # optional
+# PROFILE_REBUILD_CRON=*/5 * * * *  # optional
+
+# Google OAuth (optional — the "Continue with Google" button needs these)
+GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=xxxxxxxx
+GOOGLE_REDIRECT_URI=http://localhost:5000/api/v1/auth/google/callback
 ```
+
+#### Setting up Google OAuth
+1. Open [Google Cloud Console → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials).
+2. Configure the **OAuth consent screen** (External, scopes: `openid`, `email`, `profile`; add yourself as a test user while in testing mode).
+3. **Create credentials → OAuth client ID → Web application**.
+4. Under **Authorized redirect URIs** add exactly the value of `GOOGLE_REDIRECT_URI` (e.g. `http://localhost:5000/api/v1/auth/google/callback` — use your backend's real port).
+5. Copy the client ID and secret into `backend/.env` and restart the backend.
+
+Flow: `GET /api/v1/auth/google` → Google consent → `GET /api/v1/auth/google/callback` → the backend sets the same session cookie as password login and redirects to `CLIENT_URL`.
 Start the backend server:
 ```bash
-npm start
+npm start        # development (nodemon, auto-reload)
+npm run prod     # production (plain node)
 ```
 
 ### 3. Setup the FastAPI Classification Service

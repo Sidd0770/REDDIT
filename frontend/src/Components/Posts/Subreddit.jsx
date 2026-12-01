@@ -10,8 +10,7 @@ import {checkMember} from '../../services/operations/subredditAPI';
 
 const Subreddit = () => {
   const {subreddit}=useParams();
-  
-  console.log(subreddit)
+
   const [join,setJoin]=useState(false);
 
   const link =`/r/${subreddit}`;
@@ -28,22 +27,15 @@ const Subreddit = () => {
     
       checkMember(subreddit)
       .then((data)=>{
-        console.log("Check Member Data",data);
-        if(data ===true){
-          setJoin(true);
-        }
-
+        setJoin(data === true); // also resets when switching between subreddits
       })
   }, [subreddit]
   )
 
   const Join =(subreddit)=>{
-    console.log("Joining Subreddit",subreddit);
       joinSubreddit(subreddit)
-      .then(()=>{
-        console.log("Joined Subreddit Successfully");
-        setJoin(true);
-      })
+      .then(()=>setJoin(true))
+      .catch(()=>alert('Could not join — please log in first.'))
   }
   
 
